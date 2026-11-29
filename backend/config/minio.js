@@ -3,10 +3,12 @@ const Minio = require('minio');
 let minioClient = null;
 let isMinioConnected = false;
 
+const defaultBucket = process.env.MINIO_BUCKET;
+
 const BUCKETS = {
-  LESSONS: 'classlive-lessons',
-  AVATARS: 'classlive-avatars',
-  CHAT: 'classlive-chat'
+  LESSONS: defaultBucket || 'classlive-lessons',
+  AVATARS: defaultBucket || 'classlive-avatars',
+  CHAT: defaultBucket || 'classlive-chat'
 };
 
 /**
@@ -20,6 +22,7 @@ async function initMinio() {
   const useSSL = process.env.MINIO_USE_SSL === 'true';
   const accessKey = process.env.MINIO_ACCESS_KEY || 'minioadmin';
   const secretKey = process.env.MINIO_SECRET_KEY || 'minioadmin';
+  const region = process.env.MINIO_REGION || 'us-east-1';
 
   try {
     minioClient = new Minio.Client({
@@ -27,14 +30,16 @@ async function initMinio() {
       port,
       useSSL,
       accessKey,
-      secretKey
+      secretKey,
+      ...(process.env.MINIO_REGION ? { region } : {})
     });
 
-    // Tự động kiểm tra & tạo 3 Buckets nếu chưa có
-    for (const bucketName of Object.values(BUCKETS)) {
+    // Tự động kiểm tra & tạo các Buckets nếu chưa có
+    const uniqueBuckets = [...new Set(Object.values(BUCKETS))];
+    for (const bucketName of uniqueBuckets) {
       const exists = await minioClient.bucketExists(bucketName).catch(() => false);
       if (!exists) {
-        await minioClient.makeBucket(bucketName, 'us-east-1');
+        await minioClient.makeBucket(bucketName, region);
         console.log(`📦 [MinIO] Đã tự động tạo Bucket mới: '${bucketName}'`);
       }
     }
